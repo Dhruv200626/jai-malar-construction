@@ -47,7 +47,7 @@ def attendance_list(request):
         'attendances': page,
         'summary': summary,
         'date_filter': date_f,
-        'projects': Project.objects.filter(created_by=request.user, status='active'),
+        'projects': Project.objects.filter(created_by=request.user).order_by('name'),
         'status_choices': Attendance.STATUS_CHOICES,
         'q': q, 'project_id': proj_id, 'status': status,
     })
@@ -58,7 +58,7 @@ def attendance_list(request):
 # ─────────────────────────────────────────────────────────────────
 @login_required
 def mark_attendance(request):
-    projects = Project.objects.filter(created_by=request.user, status='active')
+    projects = Project.objects.filter(created_by=request.user).order_by('name')
     today    = timezone.now().date().isoformat()
     selected_project = request.GET.get('project', '')
     selected_date    = request.GET.get('date', today)

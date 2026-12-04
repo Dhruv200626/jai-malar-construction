@@ -57,7 +57,7 @@ def material_list(request):
 @login_required
 def material_add(request):
     suppliers = Supplier.objects.filter(is_active=True).order_by('name')
-    projects  = Project.objects.filter(created_by=request.user, status='active')
+    projects  = Project.objects.filter(created_by=request.user).order_by('name')
     if request.method == 'POST':
         try:
             e = MaterialEntry()
