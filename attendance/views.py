@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.db.models import Q, Count
+from django.db.models import Q, Sum
 from django.core.paginator import Paginator
 from django.utils import timezone
 from .models import Attendance
@@ -10,124 +10,141 @@ from projects.models import Project
 from accounts.decorators import admin_required
 
 
+# ─────────────────────────────────────────────────────────────────
+# Attendance List
+# ─────────────────────────────────────────────────────────────────
 @login_required
 def attendance_list(request):
-    date_filter = request.GET.get('date', timezone.now().date().isoformat())
-    project_id = request.GET.get('project', '')
+    today  = timezone.now().date().isoformat()
+    date_f = request.GET.get('date', today)
+    proj_id= request.GET.get('project', '')
     status = request.GET.get('status', '')
-    q = request.GET.get('q', '')
+    q      = request.GET.get('q', '')
 
-    qs = Attendance.objects.select_related('employee', 'project').filter(date=date_filter)
-    if project_id:
-        qs = qs.filter(project_id=project_id)
+    qs = Attendance.objects.select_related('employee', 'project').filter(date=date_f)
+    if proj_id:
+        qs = qs.filter(project_id=proj_id)
     if status:
         qs = qs.filter(status=status)
     if q:
         qs = qs.filter(employee__full_name__icontains=q)
 
     summary = {
-        'total': qs.count(),
-        'present': qs.filter(status='present').count(),
-        'absent': qs.filter(status='absent').count(),
+        'total':    qs.count(),
+        'present':  qs.filter(status='present').count(),
         'half_day': qs.filter(status='half_day').count(),
-        'leave': qs.filter(status='leave').count(),
+        'absent':   qs.filter(status='absent').count(),
+        'salary':   qs.aggregate(t=Sum('salary'))['t'] or 0,
+        'paid':     qs.aggregate(t=Sum('paid'))['t'] or 0,
+        'unpaid':   qs.aggregate(t=Sum('unpaid'))['t'] or 0,
     }
-    paginator = Paginator(qs, 25)
+
+    paginator = Paginator(qs, 30)
     page = paginator.get_page(request.GET.get('page', 1))
+
     return render(request, 'attendance/list.html', {
-        'page_title': 'Attendance', 'attendances': page,
-        'summary': summary, 'date_filter': date_filter,
-        'projects': Project.objects.filter(status='active'),
+        'page_title': 'Attendance',
+        'attendances': page,
+        'summary': summary,
+        'date_filter': date_f,
+        'projects': Project.objects.filter(created_by=request.user, status='active'),
         'status_choices': Attendance.STATUS_CHOICES,
-        'q': q, 'project_id': project_id, 'status': status,
+        'q': q, 'project_id': proj_id, 'status': status,
     })
 
 
+# ─────────────────────────────────────────────────────────────────
+# Mark Attendance  — pick date + project, mark all employees
+# ─────────────────────────────────────────────────────────────────
 @login_required
-@admin_required
 def mark_attendance(request):
-    projects = Project.objects.filter(status='active')
-    today = timezone.now().date().isoformat()
+    projects = Project.objects.filter(created_by=request.user, status='active')
+    today    = timezone.now().date().isoformat()
+    selected_project = request.GET.get('project', '')
+    selected_date    = request.GET.get('date', today)
 
     if request.method == 'POST':
-        project_id = request.POST.get('project')
-        date = request.POST.get('date', str(today))
+        project_id   = request.POST.get('project')
+        date         = request.POST.get('date', today)
         employee_ids = request.POST.getlist('employee_ids')
-        statuses = request.POST.getlist('statuses')
-        check_ins = request.POST.getlist('check_ins')
-        check_outs = request.POST.getlist('check_outs')
+        statuses     = request.POST.getlist('statuses')
+        paids        = request.POST.getlist('paids')
         remarks_list = request.POST.getlist('remarks')
 
         saved = 0
         for i, emp_id in enumerate(employee_ids):
             try:
-                att, created = Attendance.objects.update_or_create(
-                    employee_id=emp_id, date=date,
-                    defaults={
-                        'project_id': project_id if project_id else None,
-                        'status': statuses[i] if i < len(statuses) else 'present',
-                        'check_in': check_ins[i] if i < len(check_ins) and check_ins[i] else None,
-                        'check_out': check_outs[i] if i < len(check_outs) and check_outs[i] else None,
-                        'remarks': remarks_list[i] if i < len(remarks_list) else '',
-                        'marked_by': request.user.get_full_name() or request.user.username,
-                    }
+                emp    = Employee.objects.get(pk=emp_id)
+                status = statuses[i] if i < len(statuses) else 'present'
+                paid   = float(paids[i]) if i < len(paids) and paids[i] else 0
+                remark = remarks_list[i] if i < len(remarks_list) else ''
+
+                att, _ = Attendance.objects.get_or_create(
+                    employee_id=emp_id, project_id=project_id, date=date,
+                    defaults={'status': status, 'paid': paid, 'remarks': remark}
                 )
+                # Always update (handles edit scenario)
+                att.status  = status
+                att.paid    = paid
+                att.remarks = remark
+                att.save()   # triggers auto salary + unpaid calculation
                 saved += 1
             except Exception:
                 continue
 
-        messages.success(request, f'Attendance marked for {saved} workers.')
-        # Redirect to list filtered by date and project so records are visible immediately
-        # Use the raw date string from POST (already in YYYY-MM-DD from the hidden input)
-        from django.urls import reverse
-        redirect_url = reverse('attendance:list') + f"?date={date}"
-        if project_id:
-            redirect_url += f"&project={project_id}"
-        return redirect(redirect_url)
+        messages.success(request, f'Attendance saved for {saved} employees on {date}.')
+        return redirect(f"{request.path}?project={project_id}&date={date}")
 
-    # GET: load employees by project
-    # 'all' = all active employees regardless of project assignment
-    project_id = request.GET.get('project', '')
+    # GET — load employees + existing attendance
     employees = []
-    selected_project = project_id
-
-    if project_id == 'all':
-        # All active employees regardless of project assignment
-        employees = Employee.objects.filter(status='active').order_by('full_name')
-        existing = {
-            a.employee_id: a
-            for a in Attendance.objects.filter(date=today, employee__in=employees)
-        }
-        for emp in employees:
-            emp.today_att = existing.get(emp.pk)
-
-    elif project_id:
+    if selected_project:
         employees = Employee.objects.filter(
-            assigned_project_id=project_id, status='active'
+            created_by=request.user, status='active'
         ).order_by('full_name')
-        # Pre-fill today's existing attendance
+        # Attach today's attendance to each employee
         existing = {
             a.employee_id: a
             for a in Attendance.objects.filter(
-                date=today, employee__in=employees
+                project_id=selected_project, date=selected_date
             )
         }
         for emp in employees:
             emp.today_att = existing.get(emp.pk)
 
     return render(request, 'attendance/mark.html', {
-        'page_title': 'Mark Attendance', 'projects': projects,
-        'employees': employees, 'today': today,
-        'selected_project': selected_project,
-        'status_choices': Attendance.STATUS_CHOICES,
+        'page_title':        'Mark Attendance',
+        'projects':          projects,
+        'employees':         employees,
+        'today':             today,
+        'selected_project':  selected_project,
+        'selected_date':     selected_date,
+        'status_choices':    Attendance.STATUS_CHOICES,
     })
 
 
+# ─────────────────────────────────────────────────────────────────
+# Delete single attendance record
+# ─────────────────────────────────────────────────────────────────
 @login_required
-@admin_required
 def attendance_delete(request, pk):
     att = get_object_or_404(Attendance, pk=pk)
     if request.method == 'POST':
         att.delete()
         messages.success(request, 'Attendance record deleted.')
     return redirect('attendance:list')
+
+
+# ─────────────────────────────────────────────────────────────────
+# Update paid amount for an attendance record (AJAX-friendly POST)
+# ─────────────────────────────────────────────────────────────────
+@login_required
+def attendance_pay(request, pk):
+    att = get_object_or_404(Attendance, pk=pk)
+    if request.method == 'POST':
+        try:
+            att.paid = float(request.POST.get('paid', 0))
+            att.save()
+            messages.success(request, 'Payment updated.')
+        except Exception as e:
+            messages.error(request, f'Error: {e}')
+    return redirect(request.META.get('HTTP_REFERER', 'attendance:list'))

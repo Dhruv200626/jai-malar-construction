@@ -1,0 +1,202 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Suppliers | Jai Malhar{% endblock %}
+{% block header_title %}Materials{% endblock %}
+
+{% block extra_css %}
+<style>
+.sheet-wrap { overflow-x: auto; }
+.sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 560px;
+}
+.sheet-table thead th {
+  background: #0f2744;
+  color: #c8d8f0;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .6px;
+  padding: 10px 10px;
+  border: 1px solid #1a3a5c;
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.sheet-table tbody tr { transition: background .1s; }
+.sheet-table tbody tr:hover { background: #f0f6ff; }
+.sheet-table tbody tr.row-new { background: #f0fdf4; }
+.sheet-table td {
+  border: 1px solid #e2e8f0;
+  padding: 0;
+  vertical-align: middle;
+}
+.col-sno { width: 44px; text-align: center; color: #94a3b8; font-size: 11px; padding: 6px 4px; }
+.cell-input {
+  width: 100%; border: none; outline: none;
+  padding: 8px 10px; font-size: 13px;
+  background: transparent; color: #1e293b; font-family: inherit;
+}
+.cell-input:focus { background: #fffbeb; box-shadow: inset 0 0 0 2px #f59e0b; }
+.btn-row-del {
+  background: none; border: none; cursor: pointer;
+  color: #cbd5e1; font-size: 15px; padding: 6px 10px;
+  line-height: 1; transition: color .15s;
+}
+.btn-row-del:hover { color: #ef4444; }
+.sheet-toolbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px; background: #f8fafc;
+  border-top: 1px solid #e2e8f0; flex-wrap: wrap;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="breadcrumb-custom"><a href="{% url 'materials:list' %}">Materials</a> / Suppliers</div>
+    <h1 class="page-title">Suppliers</h1>
+    <p class="page-subtitle">{{ total }} suppliers &bull; Click any cell to edit, then <strong>Save All</strong></p>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <form method="get" style="display:flex;gap:6px;">
+      <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search…" style="width:160px;">
+      <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-search"></i></button>
+      {% if q %}<a href="{% url 'materials:suppliers' %}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-times"></i></a>{% endif %}
+    </form>
+    <a href="{% url 'materials:list' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left"></i> Materials</a>
+  </div>
+</div>
+
+<div class="card">
+  <form method="post" id="bulkForm">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="bulk_save">
+
+    <div class="sheet-wrap">
+      <table class="sheet-table" id="supTable">
+        <thead>
+          <tr>
+            <th class="col-sno">#</th>
+            <th style="min-width:220px;">Supplier Name</th>
+            <th style="min-width:140px;">Phone / Contact</th>
+            <th style="min-width:260px;">Notes (materials, payment terms…)</th>
+            <th style="width:40px;"></th>
+          </tr>
+        </thead>
+        <tbody id="supBody">
+          {% for s in suppliers %}
+          <tr data-pk="{{ s.pk }}">
+            <td class="col-sno">{{ forloop.counter }}</td>
+            <td>
+              <input type="hidden" name="sup_id" value="{{ s.pk }}">
+              <input type="text" name="name" value="{{ s.name }}" class="cell-input" placeholder="Supplier name" required>
+            </td>
+            <td>
+              <input type="text" name="phone" value="{{ s.phone }}" class="cell-input" placeholder="Phone">
+            </td>
+            <td>
+              <input type="text" name="notes" value="{{ s.notes }}" class="cell-input" placeholder="Notes…">
+            </td>
+            <td style="text-align:center;">
+              <button type="button" class="btn-row-del" onclick="deleteRow(this, {{ s.pk }})"><i class="fas fa-times"></i></button>
+            </td>
+          </tr>
+          {% empty %}
+          <tr id="noDataRow">
+            <td colspan="5" style="text-align:center;padding:28px;color:#94a3b8;">No suppliers yet. Use <strong>+ Add Row</strong> below.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="sheet-toolbar">
+      <button type="button" class="btn btn-outline-secondary btn-sm" onclick="addRow()">
+        <i class="fas fa-plus" style="color:#22c55e;margin-right:4px;"></i> Add Row
+      </button>
+      <span id="unsavedMsg" style="font-size:12px;color:#f59e0b;display:none;">Unsaved changes</span>
+      <div style="flex:1;"></div>
+      <span style="font-size:12px;color:#94a3b8;">{{ total }} suppliers</span>
+      <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save"></i> Save All</button>
+    </div>
+  </form>
+</div>
+
+<!-- Hidden delete form -->
+<form method="post" id="deleteForm" style="display:none;">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="delete">
+  <input type="hidden" name="sup_pk" id="deletePk">
+</form>
+
+<div id="rowTemplate" style="display:none;">
+  <tr class="row-new" data-pk="">
+    <td class="col-sno">—</td>
+    <td>
+      <input type="hidden" name="sup_id" value="">
+      <input type="text" name="name" value="" class="cell-input" placeholder="Supplier name" required>
+    </td>
+    <td><input type="text" name="phone" value="" class="cell-input" placeholder="Phone"></td>
+    <td><input type="text" name="notes" value="" class="cell-input" placeholder="Notes…"></td>
+    <td style="text-align:center;">
+      <button type="button" class="btn-row-del" onclick="deleteRow(this, null)"><i class="fas fa-times"></i></button>
+    </td>
+  </tr>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+var dirty = false;
+function markDirty() {
+  if (!dirty) {
+    dirty = true;
+    document.getElementById('unsavedMsg').style.display = 'inline';
+  }
+}
+document.getElementById('supTable').addEventListener('input', markDirty);
+
+function addRow() {
+  var tpl = document.getElementById('rowTemplate').querySelector('tr');
+  var clone = tpl.cloneNode(true);
+  var body = document.getElementById('supBody');
+  var noData = document.getElementById('noDataRow');
+  if (noData) noData.remove();
+  body.appendChild(clone);
+  renumber();
+  clone.querySelector('.cell-input').focus();
+  markDirty();
+}
+
+function renumber() {
+  var rows = document.querySelectorAll('#supBody tr[data-pk]');
+  rows.forEach(function(r, i) {
+    var sno = r.querySelector('.col-sno');
+    if (sno) sno.textContent = i + 1;
+  });
+}
+
+function deleteRow(btn, pk) {
+  var row = btn.closest('tr');
+  if (pk) {
+    if (!confirm('Remove this supplier?')) return;
+    document.getElementById('deletePk').value = pk;
+    document.getElementById('deleteForm').submit();
+  } else {
+    row.remove();
+    renumber();
+    markDirty();
+  }
+}
+
+window.addEventListener('beforeunload', function(e) {
+  if (dirty) { e.preventDefault(); e.returnValue = ''; }
+});
+document.getElementById('bulkForm').addEventListener('submit', function() { dirty = false; });
+</script>
+{% endblock %}

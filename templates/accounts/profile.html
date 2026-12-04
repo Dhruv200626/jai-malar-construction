@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block title %}My Profile | Jai Malhar{% endblock %}
+{% block header_title %}Profile{% endblock %}
 
 {% block content %}
 <div class="page-header">
@@ -17,18 +18,8 @@
   <div class="col-lg-4">
     <div class="card">
       <div class="card-body" style="text-align:center;padding:32px 20px;">
-        <div class="user-avatar avatar-md" style="width:80px;height:80px;font-size:28px;margin:0 auto 16px;">
-          {% if user.profile_photo %}
-            {% with photo_url=user.profile_photo.url %}
-              {% if 'cloudinary.com' in photo_url or photo_url|slice:':4' == 'http' %}
-                <img src="{{ photo_url }}" alt="{{ user.full_name }}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">
-              {% else %}
-                <img src="{{ photo_url }}" alt="{{ user.full_name }}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">
-              {% endif %}
-            {% endwith %}
-          {% else %}
-            {{ user.first_name|first|upper }}{{ user.last_name|first|upper }}
-          {% endif %}
+        <div class="user-avatar" style="width:80px;height:80px;font-size:28px;margin:0 auto 16px;">
+          {{ user.first_name|first|upper }}{{ user.last_name|first|upper }}
         </div>
         <h3 style="font-size:18px;font-weight:700;margin-bottom:4px;">{{ user.full_name }}</h3>
         <p style="font-size:13px;color:#64748b;margin-bottom:8px;">{{ user.email }}</p>
@@ -48,7 +39,7 @@
         <h2 class="card-title">Edit Profile</h2>
       </div>
       <div class="card-body">
-        <form method="post" enctype="multipart/form-data">
+        <form method="post">
           {% csrf_token %}
           <div class="row g-3">
             <div class="col-md-6">
@@ -69,16 +60,40 @@
                 {{ form.phone }}
               </div>
             </div>
-            <div class="col-12">
-              <div class="form-group">
-                <label class="form-label">Profile Photo</label>
-                {{ form.profile_photo }}
-              </div>
-            </div>
           </div>
           <div style="margin-top:16px;">
             <button type="submit" class="btn btn-primary">
               <i class="fas fa-save"></i> Save Changes
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card mt-4">
+      <div class="card-header">
+        <h2 class="card-title">Change Password</h2>
+      </div>
+      <div class="card-body">
+        <form method="post" action="{% url 'accounts:change_password' %}">
+          {% csrf_token %}
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label">Current Password</label>
+              {{ password_form.current_password }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">New Password</label>
+              {{ password_form.new_password1 }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Confirm New Password</label>
+              {{ password_form.new_password2 }}
+            </div>
+          </div>
+          <div style="margin-top:16px;">
+            <button type="submit" class="btn btn-outline-primary">
+              <i class="fas fa-lock"></i> Update Password
             </button>
           </div>
         </form>

@@ -1,122 +1,332 @@
 {% extends 'base.html' %}
 {% load humanize %}
-{% block title %}Workers | Jai Malhar{% endblock %}
+{% block title %}Employees | Jai Malhar{% endblock %}
+{% block header_title %}Employees{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ── Spreadsheet Table ─────────────────────────────── */
+.sheet-wrap { overflow-x: auto; }
+
+.sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 700px;
+}
+
+.sheet-table thead th {
+  background: #0f2744;
+  color: #c8d8f0;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .6px;
+  padding: 10px 10px;
+  border: 1px solid #1a3a5c;
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.sheet-table tbody tr { transition: background .1s; }
+.sheet-table tbody tr:hover { background: #f0f6ff; }
+.sheet-table tbody tr.row-new { background: #f0fdf4; }
+
+.sheet-table td {
+  border: 1px solid #e2e8f0;
+  padding: 0;
+  vertical-align: middle;
+}
+
+/* Serial column */
+.col-sno { width: 44px; text-align: center; color: #94a3b8; font-size: 11px; padding: 6px 4px; }
+
+/* Inline input / select inside cell */
+.cell-input {
+  width: 100%;
+  border: none;
+  outline: none;
+  padding: 8px 10px;
+  font-size: 13px;
+  background: transparent;
+  color: #1e293b;
+  font-family: inherit;
+}
+.cell-input:focus {
+  background: #fffbeb;
+  box-shadow: inset 0 0 0 2px #f59e0b;
+}
+.cell-select {
+  width: 100%;
+  border: none;
+  outline: none;
+  padding: 8px 6px;
+  font-size: 12px;
+  background: transparent;
+  color: #1e293b;
+  cursor: pointer;
+  font-family: inherit;
+}
+.cell-select:focus { background: #fffbeb; }
+
+/* Wage column — right-align */
+.col-wage .cell-input { text-align: right; }
+
+/* Delete button in cell */
+.btn-row-del {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #cbd5e1;
+  font-size: 15px;
+  padding: 6px 10px;
+  line-height: 1;
+  transition: color .15s;
+}
+.btn-row-del:hover { color: #ef4444; }
+
+/* Add-row + Save bar */
+.sheet-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  flex-wrap: wrap;
+}
+
+/* Unsaved indicator dot */
+.dot-unsaved {
+  display: none;
+  width: 8px; height: 8px;
+  background: #f59e0b;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dirty .dot-unsaved { display: inline-block; }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
   <div>
-    <div class="breadcrumb-custom"><a href="{% url 'dashboard:index' %}">Dashboard</a> / Workers</div>
-    <h1 class="page-title">Workers & Employees</h1>
-    <p class="page-subtitle">{{ total }} total &bull; {{ active }} active</p>
+    <h1 class="page-title">Employees</h1>
+    <p class="page-subtitle">{{ total }} total &bull; {{ active }} active &bull; Click any cell to edit, then click <strong>Save All</strong></p>
   </div>
-  <a href="{% url 'employees:add' %}" class="btn btn-primary"><i class="fas fa-plus"></i> Add Worker</a>
+  <form method="get" style="display:flex;gap:8px;align-items:center;">
+    <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search name / phone…" style="width:200px;">
+    <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-search"></i></button>
+    {% if q %}<a href="{% url 'employees:list' %}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-times"></i></a>{% endif %}
+  </form>
 </div>
 
-<!-- Filters -->
-<div class="card mb-4">
-  <div class="card-body" style="padding:16px;">
-    <form method="get" class="row g-2 align-items-end">
-      <div class="col-12 col-md-4">
-        <div style="position:relative;">
-          <i class="fas fa-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#94a3b8;"></i>
-          <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search name, phone, ID..." style="padding-left:32px;">
-        </div>
-      </div>
-      <div class="col-6 col-md-2">
-        <select name="type" class="form-select">
-          <option value="">All Types</option>
-          {% for val, label in type_choices %}<option value="{{ val }}" {% if emp_type == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="col-6 col-md-2">
-        <select name="status" class="form-select">
-          <option value="">All Status</option>
-          {% for val, label in status_choices %}<option value="{{ val }}" {% if status == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="col-6 col-md-2">
-        <select name="project" class="form-select">
-          <option value="">All Projects</option>
-          {% for p in projects %}<option value="{{ p.pk }}" {% if request.GET.project == p.pk|stringformat:'s' %}selected{% endif %}>{{ p.name|truncatechars:20 }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="col-6 col-md-1"><button type="submit" class="btn btn-primary w-100"><i class="fas fa-filter"></i></button></div>
-      {% if q or status or emp_type %}<div class="col-6 col-md-1"><a href="{% url 'employees:list' %}" class="btn btn-outline-secondary w-100"><i class="fas fa-times"></i></a></div>{% endif %}
-    </form>
-  </div>
-</div>
+<div class="card">
+  <form method="post" id="bulkForm">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="bulk_save">
 
-{% if employees %}
-<div class="table-wrapper">
-  <div class="table-responsive-custom">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Worker</th>
-          <th>Type / Dept</th>
-          <th>Phone</th>
-          <th>Project</th>
-          <th>Salary</th>
-          <th>Status</th>
-          <th style="text-align:right;">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for emp in employees %}
-        <tr>
-          <td>
-            <div style="display:flex;align-items:center;gap:10px;">
-              {% if emp.profile_photo %}
-                <img src="{{ emp.profile_photo.url }}" class="avatar-sm" style="border-radius:50%;width:36px;height:36px;object-fit:cover;flex-shrink:0;">
-              {% else %}
-                <div class="user-avatar" style="width:36px;height:36px;font-size:13px;background:#e8f0fe;color:#1a6fc4;flex-shrink:0;">{{ emp.initials }}</div>
-              {% endif %}
-              <div>
-                <div style="font-weight:600;font-size:14px;">{{ emp.full_name }}</div>
-                <div style="font-size:11px;color:#94a3b8;">{{ emp.employee_id }}</div>
-              </div>
-            </div>
-          </td>
-          <td>
-            <div style="font-size:13px;">{{ emp.get_employee_type_display }}</div>
-            <div style="font-size:11px;color:#94a3b8;">{{ emp.get_department_display }}</div>
-          </td>
-          <td style="font-size:13px;">{{ emp.phone }}</td>
-          <td style="font-size:13px;">{{ emp.assigned_project.name|default:'—'|truncatechars:20 }}</td>
-          <td style="font-size:13px;font-weight:500;">₹{{ emp.salary|intcomma }}</td>
-          <td><span class="badge badge-{{ emp.status|lower }}">{{ emp.get_status_display }}</span></td>
-          <td>
-            <div class="actions">
-              <a href="{% url 'employees:detail' emp.pk %}" class="btn btn-outline-secondary btn-sm btn-icon" title="View"><i class="fas fa-eye"></i></a>
-              <a href="{% url 'employees:edit' emp.pk %}" class="btn btn-outline-secondary btn-sm btn-icon" title="Edit"><i class="fas fa-edit"></i></a>
-              <form method="post" action="{% url 'employees:delete' emp.pk %}" style="display:inline;">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-outline-secondary btn-sm btn-icon" style="color:#ef4444;" title="Delete" onclick="return confirm('Remove {{ emp.full_name }}?')"><i class="fas fa-trash"></i></button>
-              </form>
-            </div>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  <!-- Pagination -->
-  {% if employees.has_other_pages %}
-  <div class="table-footer">
-    <span class="table-info-text">Showing {{ employees.start_index }}–{{ employees.end_index }} of {{ employees.paginator.count }}</span>
-    <div class="pagination-custom">
-      {% if employees.has_previous %}<a href="?page={{ employees.previous_page_number }}&q={{ q }}&status={{ status }}&type={{ emp_type }}" class="page-link-custom"><i class="fas fa-chevron-left"></i></a>{% endif %}
-      {% for num in employees.paginator.page_range %}<a href="?page={{ num }}&q={{ q }}&status={{ status }}&type={{ emp_type }}" class="page-link-custom {% if employees.number == num %}active{% endif %}">{{ num }}</a>{% endfor %}
-      {% if employees.has_next %}<a href="?page={{ employees.next_page_number }}&q={{ q }}&status={{ status }}&type={{ emp_type }}" class="page-link-custom"><i class="fas fa-chevron-right"></i></a>{% endif %}
+    <div class="sheet-wrap">
+      <table class="sheet-table" id="empTable">
+        <thead>
+          <tr>
+            <th class="col-sno">#</th>
+            <th style="min-width:180px;">Full Name</th>
+            <th style="min-width:130px;">Phone</th>
+            <th style="min-width:100px;text-align:right;">Daily Wage (₹)</th>
+            <th style="min-width:140px;">Type</th>
+            <th style="min-width:100px;">Status</th>
+            <th style="width:40px;"></th>
+          </tr>
+        </thead>
+        <tbody id="empBody">
+          {% for emp in employees %}
+          <tr data-pk="{{ emp.pk }}">
+            <td class="col-sno">{{ forloop.counter }}</td>
+            <td>
+              <input type="hidden" name="emp_id" value="{{ emp.pk }}">
+              <input type="text" name="full_name" value="{{ emp.full_name }}" class="cell-input" placeholder="Name" required>
+            </td>
+            <td>
+              <input type="text" name="phone" value="{{ emp.phone }}" class="cell-input" placeholder="Phone">
+            </td>
+            <td class="col-wage">
+              <input type="number" name="daily_wage" value="{{ emp.daily_wage|floatformat:0 }}" class="cell-input" min="0" step="1" placeholder="0">
+            </td>
+            <td>
+              <select name="employee_type" class="cell-select">
+                {% for val, label in type_choices %}
+                <option value="{{ val }}" {% if emp.employee_type == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <select name="status" class="cell-select">
+                {% for val, label in status_choices %}
+                <option value="{{ val }}" {% if emp.status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td style="text-align:center;">
+              <button type="button" class="btn-row-del" title="Delete row" onclick="deleteRow(this, {{ emp.pk }})">
+                <i class="fas fa-times"></i>
+              </button>
+            </td>
+          </tr>
+          {% empty %}
+          <tr id="noDataRow">
+            <td colspan="7" style="text-align:center;padding:28px;color:#94a3b8;">No employees yet. Use <strong>+ Add Row</strong> below.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
-  </div>
-  {% endif %}
+
+    <!-- Toolbar -->
+    <div class="sheet-toolbar" id="toolbar">
+      <button type="button" class="btn btn-outline-secondary btn-sm" onclick="addRow()">
+        <i class="fas fa-plus" style="color:#22c55e;margin-right:4px;"></i> Add Row
+      </button>
+      <span class="dot-unsaved" id="unsavedDot" title="Unsaved changes"></span>
+      <span id="unsavedMsg" style="font-size:12px;color:#f59e0b;display:none;">Unsaved changes</span>
+      <div style="flex:1;"></div>
+      <span style="font-size:12px;color:#94a3b8;">{{ total }} employees</span>
+      <button type="submit" class="btn btn-primary btn-sm" id="saveBtn">
+        <i class="fas fa-save"></i> Save All
+      </button>
+    </div>
+  </form>
 </div>
-{% else %}
-<div class="card"><div class="empty-state">
-  <i class="fas fa-users empty-state-icon"></i>
-  <h3 class="empty-state-title">No workers found</h3>
-  <p class="empty-state-text">{% if q or status %}Try adjusting filters.{% else %}Start by adding your first worker.{% endif %}</p>
-  <a href="{% url 'employees:add' %}" class="btn btn-primary"><i class="fas fa-plus"></i> Add Worker</a>
-</div></div>
-{% endif %}
+
+<!-- Hidden delete form -->
+<form method="post" id="deleteForm" style="display:none;">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="delete">
+  <input type="hidden" name="emp_pk" id="deletePk">
+</form>
+
+<!-- Row counter hidden input (for serial re-numbering) -->
+<div id="rowTemplate" style="display:none;">
+  <tr class="row-new" data-pk="">
+    <td class="col-sno">—</td>
+    <td>
+      <input type="hidden" name="emp_id" value="">
+      <input type="text" name="full_name" value="" class="cell-input" placeholder="Enter name" required>
+    </td>
+    <td>
+      <input type="text" name="phone" value="" class="cell-input" placeholder="Phone">
+    </td>
+    <td class="col-wage">
+      <input type="number" name="daily_wage" value="0" class="cell-input" min="0" step="1">
+    </td>
+    <td>
+      <select name="employee_type" class="cell-select">
+        {% for val, label in type_choices %}
+        <option value="{{ val }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </td>
+    <td>
+      <select name="status" class="cell-select">
+        {% for val, label in status_choices %}
+        <option value="{{ val }}" {% if val == 'active' %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </td>
+    <td style="text-align:center;">
+      <button type="button" class="btn-row-del" onclick="deleteRow(this, null)">
+        <i class="fas fa-times"></i>
+      </button>
+    </td>
+  </tr>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+var dirty = false;
+
+function markDirty() {
+  if (!dirty) {
+    dirty = true;
+    document.getElementById('unsavedDot').style.display = 'inline-block';
+    document.getElementById('unsavedMsg').style.display = 'inline';
+  }
+}
+
+// Listen for any change inside the table
+document.getElementById('empTable').addEventListener('input', markDirty);
+document.getElementById('empTable').addEventListener('change', markDirty);
+
+// Add a new blank row
+function addRow() {
+  var template = document.getElementById('rowTemplate').querySelector('tr');
+  var clone = template.cloneNode(true);
+  var body = document.getElementById('empBody');
+
+  // Remove "no data" row if present
+  var noData = document.getElementById('noDataRow');
+  if (noData) noData.remove();
+
+  body.appendChild(clone);
+  renumber();
+  clone.querySelector('.cell-input').focus();
+  markDirty();
+}
+
+// Renumber the # column
+function renumber() {
+  var rows = document.querySelectorAll('#empBody tr[data-pk]');
+  rows.forEach(function(row, i) {
+    var sno = row.querySelector('.col-sno');
+    if (sno) sno.textContent = i + 1;
+  });
+}
+
+// Delete row — if saved employee, submit delete form; if new row, just remove
+function deleteRow(btn, pk) {
+  var row = btn.closest('tr');
+  if (pk) {
+    if (!confirm('Delete this employee? All their attendance records will also be removed.')) return;
+    document.getElementById('deletePk').value = pk;
+    document.getElementById('deleteForm').submit();
+  } else {
+    row.remove();
+    renumber();
+    markDirty();
+  }
+}
+
+// Warn on leaving with unsaved changes
+window.addEventListener('beforeunload', function(e) {
+  if (dirty) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+
+// Clear dirty flag on save
+document.getElementById('bulkForm').addEventListener('submit', function() {
+  dirty = false;
+});
+
+// Tab key moves to next cell input / select
+document.getElementById('empTable').addEventListener('keydown', function(e) {
+  if (e.key !== 'Tab') return;
+  var inputs = Array.from(document.querySelectorAll('#empBody .cell-input, #empBody .cell-select'));
+  var idx = inputs.indexOf(document.activeElement);
+  if (idx === -1) return;
+  if (!e.shiftKey && idx === inputs.length - 1) {
+    // Tab on last cell → add new row
+    e.preventDefault();
+    addRow();
+    setTimeout(function() {
+      var newInputs = document.querySelectorAll('#empBody .cell-input, #empBody .cell-select');
+      newInputs[inputs.length].focus();
+    }, 50);
+  }
+});
+</script>
 {% endblock %}

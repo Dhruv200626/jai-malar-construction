@@ -43,11 +43,6 @@ class User(AbstractUser):
         blank=True,
         related_name='users'
     )
-    profile_photo = models.ImageField(
-        upload_to='users/photos/',
-        null=True,
-        blank=True
-    )
     is_active = models.BooleanField(default=True)
     last_login_ip = models.GenericIPAddressField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

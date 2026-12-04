@@ -55,7 +55,7 @@ def logout_view(request):
 @login_required
 def profile_view(request):
     if request.method == 'POST':
-        form = ProfileUpdateForm(request.POST, request.FILES, instance=request.user)
+        form = ProfileUpdateForm(request.POST, instance=request.user)
         if form.is_valid():
             form.save()
             messages.success(request, 'Profile updated successfully.')
@@ -104,7 +104,7 @@ def users_list(request):
 @admin_required
 def user_create(request):
     if request.method == 'POST':
-        form = UserCreateForm(request.POST, request.FILES)
+        form = UserCreateForm(request.POST)
         if form.is_valid():
             user = form.save()
             messages.success(request, f'User {user.full_name} created successfully.')

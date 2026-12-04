@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}{{ page_title }} | Jai Malhar{% endblock %}
+{% block header_title %}Materials{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="breadcrumb-custom"><a href="{% url 'materials:suppliers' %}">Suppliers</a> / {{ page_title }}</div>
+    <h1 class="page-title">{{ page_title }}</h1>
+  </div>
+  <a href="{% url 'materials:suppliers' %}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i> Back</a>
+</div>
+
+<div class="card" style="max-width:500px;">
+  <div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label">Supplier Name <span style="color:#ef4444;">*</span></label>
+          <input type="text" name="name" class="form-control" value="{{ supplier.name|default:'' }}" required placeholder="Supplier company or person name">
+        </div>
+        <div class="col-12">
+          <label class="form-label">Phone</label>
+          <input type="text" name="phone" class="form-control" value="{{ supplier.phone|default:'' }}" placeholder="Contact number">
+        </div>
+        <div class="col-12">
+          <label class="form-label">Notes</label>
+          <textarea name="notes" class="form-control" rows="2" placeholder="Materials supplied, payment terms, etc.">{{ supplier.notes|default:'' }}</textarea>
+        </div>
+      </div>
+      <div style="margin-top:20px;display:flex;gap:8px;">
+        <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> {% if supplier %}Update{% else %}Add{% endif %} Supplier</button>
+        <a href="{% url 'materials:suppliers' %}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

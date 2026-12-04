@@ -1,23 +1,102 @@
 {% extends 'base.html' %}
+{% load humanize %}
 {% block title %}{{ page_title }} | Jai Malhar{% endblock %}
+{% block header_title %}Materials{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1 class="page-title">{{ page_title }}</h1></div><a href="{% url 'materials:list' %}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i> Back</a></div>
-<div class="card" style="max-width:600px;"><div class="card-body">
-  <form method="post">{% csrf_token %}
-    <div class="row g-3">
-      <div class="col-12"><label class="form-label">Material Name *</label><input type="text" name="name" class="form-control" value="{{ mat.name|default:'' }}" required></div>
-      <div class="col-md-6"><label class="form-label">Category</label><select name="category" class="form-select">{% for val, label in categories %}<option value="{{ val }}" {% if mat.category == val %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-      <div class="col-md-6"><label class="form-label">Unit</label><select name="unit" class="form-select">{% for val, label in units %}<option value="{{ val }}" {% if mat.unit == val %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-      {% if not mat %}<div class="col-md-6"><label class="form-label">Opening Stock</label><input type="number" name="current_stock" class="form-control" value="0" min="0" step="0.01"></div>{% endif %}
-      <div class="col-md-6"><label class="form-label">Minimum Stock (Alert)</label><input type="number" name="minimum_stock" class="form-control" value="{{ mat.minimum_stock|default:'0' }}" min="0" step="0.01"></div>
-      <div class="col-md-6"><label class="form-label">Unit Price (₹)</label><input type="number" name="unit_price" class="form-control" value="{{ mat.unit_price|default:'0' }}" min="0" step="0.01"></div>
-      <div class="col-md-6"><label class="form-label">Supplier</label><select name="supplier" class="form-select"><option value="">-- No Supplier --</option>{% for s in suppliers %}<option value="{{ s.pk }}" {% if mat.supplier_id == s.pk %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
-      <div class="col-12"><label class="form-label">Description</label><textarea name="description" class="form-control" rows="2">{{ mat.description|default:'' }}</textarea></div>
-    </div>
-    <div style="margin-top:16px;display:flex;gap:8px;">
-      <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Material</button>
-      <a href="{% url 'materials:list' %}" class="btn btn-outline-secondary">Cancel</a>
-    </div>
-  </form>
-</div></div>
+<div class="page-header">
+  <div>
+    <div class="breadcrumb-custom"><a href="{% url 'materials:list' %}">Materials</a> / {{ page_title }}</div>
+    <h1 class="page-title">{{ page_title }}</h1>
+  </div>
+  <a href="{% url 'materials:list' %}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i> Back</a>
+</div>
+
+<div class="card" style="max-width:700px;">
+  <div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label">Project <span style="color:#ef4444;">*</span></label>
+          <select name="project" class="form-select" required>
+            <option value="">-- Select Project --</option>
+            {% for p in projects %}
+            <option value="{{ p.pk }}"
+              {% if entry.project_id == p.pk %}selected
+              {% elif request.GET.project == p.pk|stringformat:'s' %}selected{% endif %}>
+              {{ p.name }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Supplier</label>
+          <select name="supplier" class="form-select">
+            <option value="">-- No Supplier --</option>
+            {% for s in suppliers %}<option value="{{ s.pk }}" {% if entry.supplier_id == s.pk %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Material Name <span style="color:#ef4444;">*</span></label>
+          <input type="text" name="material_name" class="form-control" value="{{ entry.material_name|default:'' }}" required placeholder="e.g. Brick, Cement, Sand">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Unit</label>
+          <select name="unit" class="form-select">
+            {% for val, label in unit_choices %}<option value="{{ val }}" {% if entry.unit == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Date <span style="color:#ef4444;">*</span></label>
+          <input type="date" name="date" class="form-control" value="{{ entry.date|date:'Y-m-d'|default:default_date }}" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Quantity <span style="color:#ef4444;">*</span></label>
+          <input type="number" name="quantity" id="qty" class="form-control" value="{{ entry.quantity|default:'' }}" min="0.01" step="0.01" required placeholder="0" oninput="calcAmount()">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Price per Unit (₹)</label>
+          <input type="number" name="price_per_unit" id="price" class="form-control" value="{{ entry.price_per_unit|default:'0' }}" min="0" step="0.01" placeholder="0" oninput="calcAmount()">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Amount (₹) <span style="font-size:11px;color:#94a3b8;">auto</span></label>
+          <input type="text" id="amount_display" class="form-control" value="{{ entry.amount|default:'0'|floatformat:2 }}" readonly style="background:#f8fafc;font-weight:700;color:#1a6fc4;">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Paid (₹)</label>
+          <input type="number" name="paid" id="paid" class="form-control" value="{{ entry.paid|default:'0'|floatformat:0 }}" min="0" step="0.01" placeholder="0" oninput="calcUnpaid()">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Unpaid (₹) <span style="font-size:11px;color:#94a3b8;">auto</span></label>
+          <input type="text" id="unpaid_display" class="form-control" value="{{ entry.unpaid|default:'0'|floatformat:2 }}" readonly style="background:#f8fafc;font-weight:700;color:#ef4444;">
+        </div>
+        <div class="col-12">
+          <label class="form-label">Remarks</label>
+          <input type="text" name="remarks" class="form-control" value="{{ entry.remarks|default:'' }}" placeholder="Optional notes…">
+        </div>
+      </div>
+      <div style="margin-top:20px;display:flex;gap:8px;">
+        <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> {% if entry %}Update{% else %}Save{% endif %} Entry</button>
+        <a href="{% url 'materials:list' %}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function calcAmount() {
+  var qty   = parseFloat(document.getElementById('qty').value)   || 0;
+  var price = parseFloat(document.getElementById('price').value) || 0;
+  var amt   = (qty * price).toFixed(2);
+  document.getElementById('amount_display').value = amt;
+  calcUnpaid();
+}
+function calcUnpaid() {
+  var amt  = parseFloat(document.getElementById('amount_display').value) || 0;
+  var paid = parseFloat(document.getElementById('paid').value)           || 0;
+  var unpaid = Math.max(0, amt - paid).toFixed(2);
+  document.getElementById('unpaid_display').value = unpaid;
+}
+</script>
 {% endblock %}

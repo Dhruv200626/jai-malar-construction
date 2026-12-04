@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}{{ emp.full_name }} | Jai Malhar{% endblock %}
+{% block header_title %}Employees{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="breadcrumb-custom"><a href="{% url 'employees:list' %}">Employees</a> / {{ emp.full_name }}</div>
+    <h1 class="page-title">{{ emp.full_name }}</h1>
+    <p class="page-subtitle">{{ emp.employee_id }} · {{ emp.get_employee_type_display }}</p>
+  </div>
+  <div class="page-actions">
+    <a href="{% url 'employees:edit' emp.pk %}" class="btn btn-outline-secondary"><i class="fas fa-edit"></i> Edit</a>
+    <a href="{% url 'employees:list' %}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i> Back</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="card text-center">
+      <div class="card-body" style="padding:28px 20px;">
+        <div class="user-avatar" style="width:72px;height:72px;font-size:26px;margin:0 auto 14px;">{{ emp.initials }}</div>
+        <h3 style="font-size:17px;font-weight:700;">{{ emp.full_name }}</h3>
+        <p style="font-size:13px;color:#64748b;">{{ emp.get_employee_type_display }}</p>
+        <p style="font-size:13px;color:#64748b;"><i class="fas fa-phone" style="margin-right:5px;"></i>{{ emp.phone }}</p>
+        <div style="margin-top:12px;padding:10px;background:#e8f0fe;border-radius:8px;">
+          <div style="font-size:11px;color:#64748b;">Daily Wage</div>
+          <div style="font-size:20px;font-weight:700;color:#1a6fc4;">₹{{ emp.daily_wage|intcomma }}</div>
+        </div>
+        <span class="badge badge-{{ emp.status|lower }}" style="margin-top:10px;">{{ emp.get_status_display }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-8">
+    <!-- Project-wise summary -->
+    {% if project_stats %}
+    <div class="card mb-4">
+      <div class="card-header"><h2 class="card-title">Project-wise Attendance &amp; Salary</h2></div>
+      <div class="table-responsive-custom">
+        <table class="data-table">
+          <thead><tr><th>Project</th><th>Present</th><th>Half</th><th>Absent</th><th>Salary</th><th>Paid</th><th>Unpaid</th></tr></thead>
+          <tbody>
+            {% for ps in project_stats %}
+            <tr>
+              <td style="font-weight:600;"><a href="{% url 'projects:detail' ps.project.pk %}" style="color:#1a6fc4;">{{ ps.project.name }}</a></td>
+              <td style="color:#22c55e;font-weight:600;">{{ ps.days_present }}</td>
+              <td style="color:#f97316;font-weight:600;">{{ ps.days_half }}</td>
+              <td style="color:#ef4444;font-weight:600;">{{ ps.days_absent }}</td>
+              <td style="font-weight:600;">₹{{ ps.total_salary|floatformat:0|intcomma }}</td>
+              <td style="color:#22c55e;">₹{{ ps.salary_paid|floatformat:0|intcomma }}</td>
+              <td style="color:#ef4444;">₹{{ ps.salary_unpaid|floatformat:0|intcomma }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Recent attendance -->
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Recent Attendance</h2></div>
+      <div class="table-responsive-custom">
+        <table class="data-table">
+          <thead><tr><th>Date</th><th>Project</th><th>Status</th><th>Salary</th><th>Paid</th><th>Unpaid</th></tr></thead>
+          <tbody>
+            {% for a in recent_att %}
+            <tr>
+              <td style="font-size:12px;white-space:nowrap;">{{ a.date|date:"d M Y" }}</td>
+              <td style="font-size:12px;">{{ a.project.name|truncatechars:18 }}</td>
+              <td><span class="badge badge-{{ a.status }}">{{ a.get_status_display }}</span></td>
+              <td>₹{{ a.salary|floatformat:0|intcomma }}</td>
+              <td style="color:#22c55e;">₹{{ a.paid|floatformat:0|intcomma }}</td>
+              <td style="color:#ef4444;">₹{{ a.unpaid|floatformat:0|intcomma }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" style="text-align:center;padding:24px;color:#94a3b8;">No attendance records.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

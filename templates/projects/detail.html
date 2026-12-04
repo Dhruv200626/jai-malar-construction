@@ -1,210 +1,290 @@
 {% extends 'base.html' %}
 {% load humanize %}
 {% block title %}{{ project.name }} | Jai Malhar{% endblock %}
+{% block header_title %}Projects{% endblock %}
 {% block content %}
+
 <div class="page-header">
   <div>
     <div class="breadcrumb-custom"><a href="{% url 'projects:list' %}">Projects</a> / {{ project.name }}</div>
     <h1 class="page-title">{{ project.name }}</h1>
-    <p class="page-subtitle"><i class="fas fa-map-marker-alt" style="margin-right:4px;color:#94a3b8;"></i>{{ project.location }}</p>
+    <p class="page-subtitle"><i class="fas fa-map-marker-alt" style="margin-right:4px;color:#94a3b8;"></i>{{ project.location }} &bull; Started {{ project.start_date|date:"d M Y" }}</p>
   </div>
   <div class="page-actions">
     <span class="badge badge-{{ project.status|lower }}">{{ project.get_status_display }}</span>
     <a href="{% url 'projects:edit' project.pk %}" class="btn btn-outline-secondary"><i class="fas fa-edit"></i> Edit</a>
-    <a href="{% url 'projects:list' %}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i> Back</a>
   </div>
 </div>
 
-<!-- Progress Banner -->
+<!-- Totals Banner -->
 <div class="card mb-4" style="background:linear-gradient(135deg,#1a6fc4,#0f2744);color:white;border:none;">
-  <div class="card-body" style="padding:24px;">
-    <div class="row align-items-center g-3">
-      <div class="col-md-3 text-center">
-        <div style="font-size:13px;opacity:.8;margin-bottom:4px;">Budget</div>
-        <div style="font-size:22px;font-weight:700;">₹{{ project.budget|intcomma }}</div>
+  <div class="card-body" style="padding:20px 24px;">
+    <div class="row g-3 text-center">
+      <div class="col-6 col-md-2">
+        <div style="font-size:11px;opacity:.8;margin-bottom:4px;">Budget</div>
+        <div style="font-size:18px;font-weight:700;">₹{{ project.budget|intcomma }}</div>
       </div>
-      <div class="col-md-3 text-center">
-        <div style="font-size:13px;opacity:.8;margin-bottom:4px;">Spent</div>
-        <div style="font-size:22px;font-weight:700;">₹{{ project.actual_cost|intcomma }}</div>
+      <div class="col-6 col-md-2">
+        <div style="font-size:11px;opacity:.8;margin-bottom:4px;">Total Expense</div>
+        <div style="font-size:18px;font-weight:700;">₹{{ project.total_expense|floatformat:0|intcomma }}</div>
       </div>
-      <div class="col-md-3 text-center">
-        <div style="font-size:13px;opacity:.8;margin-bottom:4px;">Remaining</div>
-        <div style="font-size:22px;font-weight:700;">₹{{ project.remaining_budget|intcomma }}</div>
+      <div class="col-6 col-md-2">
+        <div style="font-size:11px;opacity:.8;margin-bottom:4px;">Material</div>
+        <div style="font-size:18px;font-weight:700;">₹{{ project.total_material_amount|floatformat:0|intcomma }}</div>
       </div>
-      <div class="col-md-3">
-        <div style="font-size:13px;opacity:.8;margin-bottom:8px;">Progress: {{ project.progress }}%</div>
-        <div style="height:8px;background:rgba(255,255,255,.2);border-radius:4px;"><div style="height:100%;border-radius:4px;background:white;width:{{ project.progress }}%;"></div></div>
+      <div class="col-6 col-md-2">
+        <div style="font-size:11px;opacity:.8;margin-bottom:4px;">Salary</div>
+        <div style="font-size:18px;font-weight:700;">₹{{ project.total_salary_amount|floatformat:0|intcomma }}</div>
+      </div>
+      <div class="col-6 col-md-2">
+        <div style="font-size:11px;opacity:.8;margin-bottom:4px;">Total Paid</div>
+        <div style="font-size:18px;font-weight:700;color:#86efac;">₹{{ project.total_paid|floatformat:0|intcomma }}</div>
+      </div>
+      <div class="col-6 col-md-2">
+        <div style="font-size:11px;opacity:.8;margin-bottom:4px;">Total Unpaid</div>
+        <div style="font-size:18px;font-weight:700;color:#fca5a5;">₹{{ project.total_unpaid|floatformat:0|intcomma }}</div>
       </div>
     </div>
   </div>
 </div>
 
 <!-- Tabs -->
-<ul class="nav nav-tabs mb-4" id="projectTabs">
-  <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#overview">Overview</a></li>
-  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#workers">Workers ({{ workers|length }})</a></li>
-  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#expenses">Expenses</a></li>
-  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#materials">Materials</a></li>
-  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#reports">Daily Reports</a></li>
+<ul class="nav nav-tabs mb-0" id="projectTabs" style="border-bottom:none;">
+  <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#workers"><i class="fas fa-users" style="margin-right:5px;"></i>Workers</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#materials"><i class="fas fa-boxes" style="margin-right:5px;"></i>Materials</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#expenses"><i class="fas fa-rupee-sign" style="margin-right:5px;"></i>Expenses</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#salary"><i class="fas fa-money-bill-wave" style="margin-right:5px;"></i>Salary</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#notes"><i class="fas fa-sticky-note" style="margin-right:5px;"></i>Daily Notes</a></li>
 </ul>
 
-<div class="tab-content">
+<div class="tab-content" style="background:#fff;border:1px solid var(--border-color);border-top:none;border-radius:0 0 12px 12px;padding:20px;">
 
-  <!-- Overview Tab -->
-  <div class="tab-pane fade show active" id="overview">
-    <div class="row g-4">
-      <div class="col-md-6">
-        <div class="card">
-          <div class="card-header"><h2 class="card-title">Project Details</h2></div>
-          <div class="card-body">
-            {% include 'includes/detail_row.html' with label='Client' value=project.client|default:'Not assigned' %}
-            {% include 'includes/detail_row.html' with label='Type' value=project.get_project_type_display %}
-            {% include 'includes/detail_row.html' with label='Manager' value=project.project_manager.get_full_name|default:'Not assigned' %}
-            {% include 'includes/detail_row.html' with label='Start Date' value=project.start_date %}
-            {% include 'includes/detail_row.html' with label='Expected End' value=project.expected_end_date %}
-            {% if project.actual_end_date %}{% include 'includes/detail_row.html' with label='Actual End' value=project.actual_end_date %}{% endif %}
-            {% if project.description %}
-            <div style="padding:10px 0;border-bottom:1px solid #f1f5f9;">
-              <div style="font-size:12px;color:#94a3b8;margin-bottom:4px;">Description</div>
-              <div style="font-size:14px;color:#1e293b;">{{ project.description }}</div>
-            </div>
-            {% endif %}
-          </div>
-        </div>
-      </div>
-      <div class="col-md-6">
-        <div class="card">
-          <div class="card-header"><h2 class="card-title">Cost Breakdown</h2></div>
-          <div class="card-body">
-            {% for cat, amount in cost_by_cat.items %}
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9;">
-              <span style="font-size:13px;color:#64748b;">{{ cat|capfirst }}</span>
-              <span style="font-size:14px;font-weight:600;">₹{{ amount|floatformat:0|intcomma }}</span>
-            </div>
-            {% empty %}
-            <p style="color:#94a3b8;font-size:13px;text-align:center;padding:20px 0;">No expenses recorded yet.</p>
-            {% endfor %}
-          </div>
-        </div>
-      </div>
+  <!-- ══ Workers Tab ══════════════════════════════════════════ -->
+  <div class="tab-pane fade show active" id="workers">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h3 style="font-size:15px;font-weight:600;margin:0;">Workers on this Project <span style="font-size:13px;color:#94a3b8;font-weight:400;">({{ worker_stats|length }})</span></h3>
+      <a href="{% url 'attendance:mark' %}?project={{ project.pk }}" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Mark Attendance</a>
     </div>
+    {% if worker_stats %}
+    <div class="table-responsive-custom">
+      <table class="data-table">
+        <thead>
+          <tr><th>Employee</th><th>Present</th><th>Half Day</th><th>Absent</th><th>Total Days</th><th>Salary</th><th>Paid</th><th>Unpaid</th></tr>
+        </thead>
+        <tbody>
+          {% for ws in worker_stats %}
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <div class="user-avatar" style="width:30px;height:30px;font-size:11px;background:#e8f0fe;color:#1a6fc4;flex-shrink:0;">{{ ws.employee.initials }}</div>
+                <div>
+                  <div style="font-weight:600;font-size:13px;">{{ ws.employee.full_name }}</div>
+                  <div style="font-size:11px;color:#94a3b8;">₹{{ ws.employee.daily_wage|intcomma }}/day</div>
+                </div>
+              </div>
+            </td>
+            <td style="color:#22c55e;font-weight:600;">{{ ws.days_present }}</td>
+            <td style="color:#f97316;font-weight:600;">{{ ws.days_half }}</td>
+            <td style="color:#ef4444;font-weight:600;">{{ ws.days_absent }}</td>
+            <td>{{ ws.total_days }}</td>
+            <td style="font-weight:600;">₹{{ ws.total_salary|floatformat:0|intcomma }}</td>
+            <td style="color:#22c55e;">₹{{ ws.salary_paid|floatformat:0|intcomma }}</td>
+            <td style="color:#ef4444;">₹{{ ws.salary_unpaid|floatformat:0|intcomma }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding:32px;">
+      <i class="fas fa-users empty-state-icon"></i>
+      <p class="empty-state-title">No attendance marked yet</p>
+      <a href="{% url 'attendance:mark' %}?project={{ project.pk }}" class="btn btn-primary btn-sm">Mark Attendance</a>
+    </div>
+    {% endif %}
   </div>
 
-  <!-- Workers Tab -->
-  <div class="tab-pane fade" id="workers">
-    <div class="card">
-      <div class="card-header">
-        <h2 class="card-title">Assigned Workers</h2>
-        <a href="{% url 'employees:add' %}?project={{ project.pk }}" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Add Worker</a>
-      </div>
-      <div class="table-responsive-custom">
-        <table class="data-table">
-          <thead><tr><th>Name</th><th>Type</th><th>Phone</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>
-            {% for w in workers %}
-            <tr>
-              <td><div style="display:flex;align-items:center;gap:10px;">
-                <div class="user-avatar" style="width:32px;height:32px;font-size:12px;background:#e8f0fe;color:#1a6fc4;flex-shrink:0;">{{ w.initials }}</div>
-                {{ w.full_name }}
-              </div></td>
-              <td>{{ w.get_employee_type_display }}</td>
-              <td>{{ w.phone }}</td>
-              <td><span class="badge badge-{{ w.status|lower }}">{{ w.get_status_display }}</span></td>
-              <td><div class="actions">
-                <a href="{% url 'employees:detail' w.pk %}" class="btn btn-outline-secondary btn-sm btn-icon"><i class="fas fa-eye"></i></a>
-                <a href="{% url 'employees:edit' w.pk %}" class="btn btn-outline-secondary btn-sm btn-icon"><i class="fas fa-edit"></i></a>
-              </div></td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="5" style="text-align:center;padding:32px;color:#94a3b8;">No workers assigned. <a href="{% url 'employees:add' %}">Add workers</a>.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- Expenses Tab -->
-  <div class="tab-pane fade" id="expenses">
-    <div class="card">
-      <div class="card-header">
-        <h2 class="card-title">Project Expenses</h2>
-        <a href="{% url 'expenses:add' %}?project={{ project.pk }}" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Add Expense</a>
-      </div>
-      <div class="table-responsive-custom">
-        <table class="data-table">
-          <thead><tr><th>Date</th><th>Category</th><th>Vendor</th><th>Amount</th><th>Status</th></tr></thead>
-          <tbody>
-            {% for e in expenses %}
-            <tr>
-              <td>{{ e.date|date:"d M Y" }}</td>
-              <td>{{ e.get_category_display }}</td>
-              <td>{{ e.vendor|default:'-' }}</td>
-              <td style="font-weight:600;">₹{{ e.amount|intcomma }}</td>
-              <td><span class="badge badge-{{ e.approval_status }}">{{ e.get_approval_status_display }}</span></td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="5" style="text-align:center;padding:32px;color:#94a3b8;">No expenses recorded.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- Materials Tab -->
+  <!-- ══ Materials Tab ════════════════════════════════════════ -->
   <div class="tab-pane fade" id="materials">
-    <div class="card">
-      <div class="card-header">
-        <h2 class="card-title">Materials Used</h2>
-        <a href="{% url 'materials:add_transaction' %}?project={{ project.pk }}" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Add Material</a>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <div>
+        <h3 style="font-size:15px;font-weight:600;margin:0;">Material Deliveries</h3>
+        <div style="font-size:12px;color:#94a3b8;margin-top:3px;">
+          Total ₹{{ project.total_material_amount|floatformat:0|intcomma }} &nbsp;·&nbsp;
+          Paid <span style="color:#22c55e;">₹{{ project.total_material_paid|floatformat:0|intcomma }}</span> &nbsp;·&nbsp;
+          Unpaid <span style="color:#ef4444;">₹{{ project.total_material_unpaid|floatformat:0|intcomma }}</span>
+        </div>
       </div>
-      <div class="table-responsive-custom">
-        <table class="data-table">
-          <thead><tr><th>Date</th><th>Material</th><th>Type</th><th>Quantity</th><th>Amount</th></tr></thead>
-          <tbody>
-            {% for t in material_txns %}
-            <tr>
-              <td>{{ t.date|date:"d M Y" }}</td>
-              <td>{{ t.material.name }}</td>
-              <td><span class="badge badge-in-progress">{{ t.get_transaction_type_display }}</span></td>
-              <td>{{ t.quantity }} {{ t.material.get_unit_display }}</td>
-              <td>₹{{ t.total_amount|intcomma }}</td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="5" style="text-align:center;padding:32px;color:#94a3b8;">No material transactions.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
+      <a href="{% url 'materials:add' %}?project={{ project.pk }}" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Add Material</a>
+    </div>
+    {% if material_entries %}
+    <div class="table-responsive-custom">
+      <table class="data-table">
+        <thead><tr><th>Date</th><th>Supplier</th><th>Material</th><th>Qty</th><th>Rate</th><th>Amount</th><th>Paid</th><th>Unpaid</th><th></th></tr></thead>
+        <tbody>
+          {% for e in material_entries %}
+          <tr>
+            <td style="font-size:12px;white-space:nowrap;">{{ e.date|date:"d M Y" }}</td>
+            <td style="font-size:12px;">{{ e.supplier.name|default:'—' }}</td>
+            <td style="font-weight:600;font-size:13px;">{{ e.material_name }}</td>
+            <td>{{ e.quantity }} {{ e.get_unit_display }}</td>
+            <td>₹{{ e.price_per_unit|intcomma }}</td>
+            <td style="font-weight:600;">₹{{ e.amount|floatformat:0|intcomma }}</td>
+            <td style="color:#22c55e;">₹{{ e.paid|floatformat:0|intcomma }}</td>
+            <td style="color:#ef4444;">₹{{ e.unpaid|floatformat:0|intcomma }}</td>
+            <td>
+              <div class="actions">
+                <a href="{% url 'materials:edit' e.pk %}" class="btn btn-outline-secondary btn-sm btn-icon"><i class="fas fa-edit"></i></a>
+                <form method="post" action="{% url 'materials:delete' e.pk %}" style="display:inline;">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary btn-sm btn-icon" style="color:#ef4444;" onclick="return confirm('Delete?')"><i class="fas fa-trash"></i></button></form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding:32px;"><i class="fas fa-boxes empty-state-icon"></i><p class="empty-state-title">No material entries yet</p><a href="{% url 'materials:add' %}?project={{ project.pk }}" class="btn btn-primary btn-sm">Add Material</a></div>
+    {% endif %}
+  </div>
+
+  <!-- ══ Expenses Tab ══════════════════════════════════════════ -->
+  <div class="tab-pane fade" id="expenses">
+    <h3 style="font-size:15px;font-weight:600;margin-bottom:16px;">Total Expense Summary</h3>
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        <div style="background:#fff7ed;border-radius:10px;padding:16px;text-align:center;">
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">Material Cost</div>
+          <div style="font-size:22px;font-weight:700;color:#f97316;">₹{{ project.total_material_amount|floatformat:0|intcomma }}</div>
+          <div style="font-size:11px;margin-top:6px;display:flex;justify-content:center;gap:12px;">
+            <span style="color:#22c55e;">Paid ₹{{ project.total_material_paid|floatformat:0|intcomma }}</span>
+            <span style="color:#ef4444;">Due ₹{{ project.total_material_unpaid|floatformat:0|intcomma }}</span>
+          </div>
+        </div>
       </div>
+      <div class="col-md-4">
+        <div style="background:#f3e8ff;border-radius:10px;padding:16px;text-align:center;">
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">Salary Cost</div>
+          <div style="font-size:22px;font-weight:700;color:#8b5cf6;">₹{{ project.total_salary_amount|floatformat:0|intcomma }}</div>
+          <div style="font-size:11px;margin-top:6px;display:flex;justify-content:center;gap:12px;">
+            <span style="color:#22c55e;">Paid ₹{{ project.total_salary_paid|floatformat:0|intcomma }}</span>
+            <span style="color:#ef4444;">Due ₹{{ project.total_salary_unpaid|floatformat:0|intcomma }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div style="background:#e8f0fe;border-radius:10px;padding:16px;text-align:center;">
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">Total Expense</div>
+          <div style="font-size:22px;font-weight:700;color:#1a6fc4;">₹{{ project.total_expense|floatformat:0|intcomma }}</div>
+          <div style="font-size:11px;margin-top:6px;display:flex;justify-content:center;gap:12px;">
+            <span style="color:#22c55e;">Paid ₹{{ project.total_paid|floatformat:0|intcomma }}</span>
+            <span style="color:#ef4444;">Due ₹{{ project.total_unpaid|floatformat:0|intcomma }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="background:#f8fafc;border-radius:10px;padding:14px 18px;font-size:13px;color:#64748b;">
+      <i class="fas fa-info-circle" style="margin-right:6px;color:#1a6fc4;"></i>
+      Total Expense = Material Cost + Salary Cost. All figures update automatically as you add material entries and mark attendance.
     </div>
   </div>
 
-  <!-- Reports Tab -->
-  <div class="tab-pane fade" id="reports">
-    <div class="card">
-      <div class="card-header">
-        <h2 class="card-title">Daily Reports</h2>
-        <a href="{% url 'reports:daily_add' %}?project={{ project.pk }}" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Add Report</a>
+  <!-- ══ Salary Tab ═══════════════════════════════════════════ -->
+  <div class="tab-pane fade" id="salary">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <div>
+        <h3 style="font-size:15px;font-weight:600;margin:0;">Salary Records</h3>
+        <div style="font-size:12px;color:#94a3b8;margin-top:3px;">
+          Total ₹{{ project.total_salary_amount|floatformat:0|intcomma }} &nbsp;·&nbsp;
+          Paid <span style="color:#22c55e;">₹{{ project.total_salary_paid|floatformat:0|intcomma }}</span> &nbsp;·&nbsp;
+          Unpaid <span style="color:#ef4444;">₹{{ project.total_salary_unpaid|floatformat:0|intcomma }}</span>
+        </div>
       </div>
-      <div class="table-responsive-custom">
-        <table class="data-table">
-          <thead><tr><th>Date</th><th>Weather</th><th>Workers Present</th><th>Submitted By</th></tr></thead>
-          <tbody>
-            {% for r in daily_reports %}
-            <tr>
-              <td>{{ r.report_date|date:"d M Y" }}</td>
-              <td>{{ r.get_weather_display }}</td>
-              <td>{{ r.present_workers }}/{{ r.total_workers }}</td>
-              <td>{{ r.submitted_by.get_full_name|default:'-' }}</td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="4" style="text-align:center;padding:32px;color:#94a3b8;">No reports yet.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
+      <a href="{% url 'attendance:mark' %}?project={{ project.pk }}" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Mark Attendance</a>
+    </div>
+    {% if attendance_records %}
+    <div class="table-responsive-custom">
+      <table class="data-table">
+        <thead><tr><th>Date</th><th>Employee</th><th>Status</th><th>Salary</th><th>Paid</th><th>Unpaid</th><th>Update Paid</th></tr></thead>
+        <tbody>
+          {% for a in attendance_records %}
+          <tr>
+            <td style="font-size:12px;white-space:nowrap;">{{ a.date|date:"d M Y" }}</td>
+            <td>
+              <div style="font-weight:500;font-size:13px;">{{ a.employee.full_name }}</div>
+              <div style="font-size:11px;color:#94a3b8;">₹{{ a.employee.daily_wage|intcomma }}/day</div>
+            </td>
+            <td><span class="badge badge-{{ a.status }}">{{ a.get_status_display }}</span></td>
+            <td style="font-weight:600;">₹{{ a.salary|floatformat:0|intcomma }}</td>
+            <td style="color:#22c55e;">₹{{ a.paid|floatformat:0|intcomma }}</td>
+            <td style="color:#ef4444;">₹{{ a.unpaid|floatformat:0|intcomma }}</td>
+            <td>
+              <form method="post" action="{% url 'attendance:pay' a.pk %}" style="display:flex;gap:6px;align-items:center;">
+                {% csrf_token %}
+                <input type="number" name="paid" value="{{ a.paid|floatformat:0 }}" min="0" step="0.01" class="form-control form-control-sm" style="width:90px;">
+                <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding:32px;"><i class="fas fa-money-bill-wave empty-state-icon"></i><p class="empty-state-title">No attendance records yet</p></div>
+    {% endif %}
+  </div>
+
+  <!-- ══ Daily Notes Tab ══════════════════════════════════════ -->
+  <div class="tab-pane fade" id="notes">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h3 style="font-size:15px;font-weight:600;margin:0;">Daily Notes</h3>
+    </div>
+    <!-- Add note form -->
+    <div class="card mb-4" style="border:1px dashed #cbd5e1;">
+      <div class="card-body" style="padding:16px;">
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="save_note">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+              <label class="form-label" style="font-size:12px;">Date</label>
+              <input type="date" name="note_date" class="form-control" value="{{ today }}">
+            </div>
+            <div class="col-md-7">
+              <label class="form-label" style="font-size:12px;">Note</label>
+              <input type="text" name="note" class="form-control" placeholder="e.g. Foundation work started on Block B…" required>
+            </div>
+            <div class="col-md-2">
+              <button type="submit" class="btn btn-primary w-100"><i class="fas fa-save"></i> Save</button>
+            </div>
+          </div>
+        </form>
       </div>
     </div>
+    <!-- Existing notes -->
+    {% if daily_notes %}
+    {% for n in daily_notes %}
+    <div style="display:flex;align-items:flex-start;gap:14px;padding:12px 0;border-bottom:1px solid var(--border-color);">
+      <div style="flex-shrink:0;background:#e8f0fe;border-radius:8px;padding:6px 10px;text-align:center;min-width:60px;">
+        <div style="font-size:14px;font-weight:700;color:#1a6fc4;">{{ n.note_date|date:"d" }}</div>
+        <div style="font-size:10px;color:#64748b;">{{ n.note_date|date:"M Y" }}</div>
+      </div>
+      <div style="flex:1;">
+        <div style="font-size:14px;color:#1e293b;">{{ n.note }}</div>
+        {% if n.created_by %}<div style="font-size:11px;color:#94a3b8;margin-top:4px;">— {{ n.created_by.get_full_name|default:n.created_by.username }}</div>{% endif %}
+      </div>
+      <form method="post" style="flex-shrink:0;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="delete_note">
+        <input type="hidden" name="note_id" value="{{ n.pk }}">
+        <button type="submit" class="btn btn-outline-secondary btn-sm btn-icon" style="color:#ef4444;" onclick="return confirm('Delete note?')"><i class="fas fa-trash"></i></button>
+      </form>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="empty-state" style="padding:28px;"><i class="fas fa-sticky-note empty-state-icon"></i><p class="empty-state-title">No notes yet</p><p class="empty-state-text">Use the form above to add a daily note.</p></div>
+    {% endif %}
   </div>
 
 </div>

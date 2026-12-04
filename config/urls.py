@@ -1,5 +1,6 @@
 """
 Jai Malhar - Main URL Configuration
+Active modules: accounts, dashboard, projects, employees, attendance, materials
 """
 from django.contrib import admin
 from django.urls import path, include
@@ -12,21 +13,12 @@ urlpatterns = [
     # Authentication
     path('', include('accounts.urls')),
 
-    # Main modules
+    # Active modules
     path('dashboard/', include('dashboard.urls')),
     path('projects/', include('projects.urls')),
     path('employees/', include('employees.urls')),
     path('attendance/', include('attendance.urls')),
     path('materials/', include('materials.urls')),
-    path('expenses/', include('expenses.urls')),
-    path('equipment/', include('equipment.urls')),
-    path('suppliers/', include('suppliers.urls')),
-    path('clients/', include('clients.urls')),
-    path('reports/', include('reports.urls')),
-    path('billing/', include('billing.urls')),
-
-    # REST API
-    path('api/', include('accounts.api_urls')),
 ]
 
 # Error handlers

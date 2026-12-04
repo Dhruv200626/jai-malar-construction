@@ -137,14 +137,13 @@ class UserCreateForm(forms.ModelForm):
 
     class Meta:
         model = User
-        fields = ['first_name', 'last_name', 'username', 'email', 'phone', 'role', 'profile_photo']
+        fields = ['first_name', 'last_name', 'username', 'email', 'phone', 'role']
         widgets = {
             'first_name': forms.TextInput(attrs={'class': 'form-control'}),
             'last_name': forms.TextInput(attrs={'class': 'form-control'}),
             'username': forms.TextInput(attrs={'class': 'form-control'}),
             'phone': forms.TextInput(attrs={'class': 'form-control'}),
             'role': forms.Select(attrs={'class': 'form-select'}),
-            'profile_photo': forms.FileInput(attrs={'class': 'form-control'}),
         }
 
     def clean_email(self):
@@ -172,12 +171,11 @@ class UserCreateForm(forms.ModelForm):
 class ProfileUpdateForm(forms.ModelForm):
     class Meta:
         model = User
-        fields = ['first_name', 'last_name', 'phone', 'profile_photo']
+        fields = ['first_name', 'last_name', 'phone']
         widgets = {
             'first_name': forms.TextInput(attrs={'class': 'form-control'}),
             'last_name': forms.TextInput(attrs={'class': 'form-control'}),
             'phone': forms.TextInput(attrs={'class': 'form-control'}),
-            'profile_photo': forms.FileInput(attrs={'class': 'form-control'}),
         }
 
 

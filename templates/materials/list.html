@@ -1,50 +1,113 @@
-{% extends 'base.html' %}{% load humanize %}
+{% extends 'base.html' %}
+{% load humanize %}
 {% block title %}Materials | Jai Malhar{% endblock %}
+{% block header_title %}Materials{% endblock %}
 {% block content %}
+
 <div class="page-header">
-  <div><div class="breadcrumb-custom"><a href="{% url 'dashboard:index' %}">Dashboard</a> / Materials</div><h1 class="page-title">Materials</h1></div>
+  <div>
+    <h1 class="page-title">Materials</h1>
+    <p class="page-subtitle">All material deliveries across projects</p>
+  </div>
   <div class="page-actions">
-    <a href="{% url 'materials:inventory' %}" class="btn btn-outline-secondary"><i class="fas fa-warehouse"></i> Inventory</a>
-    <a href="{% url 'materials:add_transaction' %}" class="btn btn-outline-secondary"><i class="fas fa-exchange-alt"></i> Transaction</a>
-    <a href="{% url 'materials:add' %}" class="btn btn-primary"><i class="fas fa-plus"></i> Add Material</a>
+    <a href="{% url 'materials:suppliers' %}" class="btn btn-outline-secondary"><i class="fas fa-store"></i> Suppliers</a>
+    <a href="{% url 'materials:add' %}" class="btn btn-primary"><i class="fas fa-plus"></i> Add Entry</a>
   </div>
 </div>
-{% if low_stock_count > 0 %}<div style="background:#fee2e2;border:1px solid #fca5a5;border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:10px;font-size:13px;color:#dc2626;"><i class="fas fa-exclamation-triangle"></i> <strong>{{ low_stock_count }} material(s)</strong> are running low on stock.</div>{% endif %}
-<div class="card mb-4"><div class="card-body" style="padding:16px;">
-  <form method="get" class="row g-2">
-    <div class="col-md-5"><input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search materials..."></div>
-    <div class="col-md-3"><select name="category" class="form-select"><option value="">All Categories</option>{% for val, label in categories %}<option value="{{ val }}" {% if cat == val %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+
+<!-- Totals -->
+{% if totals.total_amount %}
+<div class="row g-3 mb-4">
+  <div class="col-4">
+    <div style="background:#fff7ed;border-radius:10px;padding:14px;text-align:center;">
+      <div style="font-size:11px;color:#94a3b8;">Total Amount</div>
+      <div style="font-size:18px;font-weight:700;color:#f97316;">₹{{ totals.total_amount|floatformat:0|intcomma }}</div>
+    </div>
+  </div>
+  <div class="col-4">
+    <div style="background:#dcfce7;border-radius:10px;padding:14px;text-align:center;">
+      <div style="font-size:11px;color:#94a3b8;">Total Paid</div>
+      <div style="font-size:18px;font-weight:700;color:#22c55e;">₹{{ totals.total_paid|floatformat:0|intcomma }}</div>
+    </div>
+  </div>
+  <div class="col-4">
+    <div style="background:#fee2e2;border-radius:10px;padding:14px;text-align:center;">
+      <div style="font-size:11px;color:#94a3b8;">Total Unpaid</div>
+      <div style="font-size:18px;font-weight:700;color:#ef4444;">₹{{ totals.total_unpaid|floatformat:0|intcomma }}</div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Filters -->
+<div class="card mb-4"><div class="card-body" style="padding:14px;">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-3"><input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search material…"></div>
+    <div class="col-md-3">
+      <select name="supplier" class="form-select">
+        <option value="">All Suppliers</option>
+        {% for s in suppliers %}<option value="{{ s.pk }}" {% if supplier_id == s.pk|stringformat:'s' %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <select name="project" class="form-select">
+        <option value="">All Projects</option>
+        {% for p in projects %}<option value="{{ p.pk }}" {% if project_id == p.pk|stringformat:'s' %}selected{% endif %}>{{ p.name|truncatechars:22 }}</option>{% endfor %}
+      </select>
+    </div>
     <div class="col-auto"><button type="submit" class="btn btn-primary"><i class="fas fa-filter"></i></button></div>
-    {% if q or cat %}<div class="col-auto"><a href="{% url 'materials:list' %}" class="btn btn-outline-secondary"><i class="fas fa-times"></i></a></div>{% endif %}
+    {% if q or supplier_id or project_id %}<div class="col-auto"><a href="{% url 'materials:list' %}" class="btn btn-outline-secondary"><i class="fas fa-times"></i></a></div>{% endif %}
   </form>
 </div></div>
-{% if materials %}
+
+{% if entries %}
 <div class="table-wrapper">
   <div class="table-responsive-custom">
     <table class="data-table">
-      <thead><tr><th>Material</th><th>Category</th><th>Unit</th><th>Stock</th><th>Min Stock</th><th>Unit Price</th><th>Value</th><th>Supplier</th><th></th></tr></thead>
+      <thead>
+        <tr><th>Date</th><th>Project</th><th>Supplier</th><th>Material</th><th>Qty</th><th>Rate (₹)</th><th>Amount</th><th>Paid</th><th>Unpaid</th><th></th></tr>
+      </thead>
       <tbody>
-        {% for m in materials %}
+        {% for e in entries %}
         <tr>
-          <td><div style="font-weight:600;font-size:13px;">{{ m.name }}</div>{% if m.is_low_stock %}<span class="badge badge-low-stock" style="font-size:10px;">LOW STOCK</span>{% endif %}</td>
-          <td style="font-size:12px;">{{ m.get_category_display }}</td>
-          <td style="font-size:12px;">{{ m.get_unit_display }}</td>
-          <td style="font-weight:600;{% if m.is_low_stock %}color:#ef4444;{% endif %}">{{ m.current_stock }}</td>
-          <td style="font-size:12px;color:#94a3b8;">{{ m.minimum_stock }}</td>
-          <td style="font-size:13px;">₹{{ m.unit_price|intcomma }}</td>
-          <td style="font-size:13px;font-weight:600;">₹{{ m.stock_value|floatformat:0|intcomma }}</td>
-          <td style="font-size:12px;">{{ m.supplier.name|default:'—' }}</td>
-          <td><div class="actions">
-            <a href="{% url 'materials:edit' m.pk %}" class="btn btn-outline-secondary btn-sm btn-icon"><i class="fas fa-edit"></i></a>
-            <form method="post" action="{% url 'materials:delete' m.pk %}" style="display:inline;">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary btn-sm btn-icon" style="color:#ef4444;" onclick="return confirm('Remove {{ m.name }}?')"><i class="fas fa-trash"></i></button></form>
-          </div></td>
+          <td style="font-size:12px;white-space:nowrap;">{{ e.date|date:"d M Y" }}</td>
+          <td style="font-size:12px;"><a href="{% url 'projects:detail' e.project.pk %}" style="color:#1a6fc4;">{{ e.project.name|truncatechars:16 }}</a></td>
+          <td style="font-size:12px;">{{ e.supplier.name|default:'—' }}</td>
+          <td style="font-weight:600;font-size:13px;">{{ e.material_name }}</td>
+          <td style="font-size:12px;">{{ e.quantity }} {{ e.get_unit_display }}</td>
+          <td style="font-size:12px;">₹{{ e.price_per_unit|intcomma }}</td>
+          <td style="font-weight:600;">₹{{ e.amount|floatformat:0|intcomma }}</td>
+          <td style="color:#22c55e;">₹{{ e.paid|floatformat:0|intcomma }}</td>
+          <td style="color:#ef4444;">₹{{ e.unpaid|floatformat:0|intcomma }}</td>
+          <td>
+            <div class="actions">
+              <a href="{% url 'materials:edit' e.pk %}" class="btn btn-outline-secondary btn-sm btn-icon"><i class="fas fa-edit"></i></a>
+              <form method="post" action="{% url 'materials:delete' e.pk %}" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-secondary btn-sm btn-icon" style="color:#ef4444;" onclick="return confirm('Delete entry?')"><i class="fas fa-trash"></i></button>
+              </form>
+            </div>
+          </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+  {% if entries.has_other_pages %}
+  <div class="table-footer">
+    <div class="pagination-custom">
+      {% if entries.has_previous %}<a href="?page={{ entries.previous_page_number }}&q={{ q }}&supplier={{ supplier_id }}&project={{ project_id }}" class="page-link-custom"><i class="fas fa-chevron-left"></i></a>{% endif %}
+      {% for num in entries.paginator.page_range %}<a href="?page={{ num }}&q={{ q }}&supplier={{ supplier_id }}&project={{ project_id }}" class="page-link-custom {% if entries.number == num %}active{% endif %}">{{ num }}</a>{% endfor %}
+      {% if entries.has_next %}<a href="?page={{ entries.next_page_number }}&q={{ q }}&supplier={{ supplier_id }}&project={{ project_id }}" class="page-link-custom"><i class="fas fa-chevron-right"></i></a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
 </div>
 {% else %}
-<div class="card"><div class="empty-state"><i class="fas fa-boxes empty-state-icon"></i><h3 class="empty-state-title">No materials found</h3><a href="{% url 'materials:add' %}" class="btn btn-primary mt-2"><i class="fas fa-plus"></i> Add Material</a></div></div>
+<div class="card"><div class="empty-state">
+  <i class="fas fa-boxes empty-state-icon"></i>
+  <h3 class="empty-state-title">No material entries found</h3>
+  <a href="{% url 'materials:add' %}" class="btn btn-primary"><i class="fas fa-plus"></i> Add Entry</a>
+</div></div>
 {% endif %}
 {% endblock %}

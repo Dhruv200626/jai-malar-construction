@@ -3,150 +3,248 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Q, Sum
 from django.core.paginator import Paginator
-from .models import Material, MaterialTransaction
+from .models import MaterialEntry
 from suppliers.models import Supplier
 from projects.models import Project
 from accounts.decorators import admin_required
 
 
+# ─────────────────────────────────────────────────────────────────
+# Material Entries List
+# ─────────────────────────────────────────────────────────────────
 @login_required
 def material_list(request):
-    qs = Material.objects.select_related('supplier').filter(is_active=True)
-    q = request.GET.get('q', '')
-    cat = request.GET.get('category', '')
+    qs = MaterialEntry.objects.select_related('supplier', 'project').filter(
+        project__created_by=request.user
+    ).order_by('-date')
+
+    q          = request.GET.get('q', '')
+    supplier_id = request.GET.get('supplier', '')
+    project_id  = request.GET.get('project', '')
+
     if q:
-        qs = qs.filter(Q(name__icontains=q))
-    if cat:
-        qs = qs.filter(category=cat)
+        qs = qs.filter(Q(material_name__icontains=q))
+    if supplier_id:
+        qs = qs.filter(supplier_id=supplier_id)
+    if project_id:
+        qs = qs.filter(project_id=project_id)
+
+    totals = qs.aggregate(
+        total_amount=Sum('amount'),
+        total_paid=Sum('paid'),
+        total_unpaid=Sum('unpaid'),
+    )
+
+    paginator = Paginator(qs, 30)
+    page = paginator.get_page(request.GET.get('page', 1))
+
     return render(request, 'materials/list.html', {
-        'page_title': 'Materials', 'materials': qs,
-        'q': q, 'cat': cat,
-        'categories': Material.CATEGORY_CHOICES,
-        'low_stock_count': sum(1 for m in qs if m.is_low_stock),
+        'page_title':  'Materials',
+        'entries':     page,
+        'q':           q,
+        'supplier_id': supplier_id,
+        'project_id':  project_id,
+        'suppliers':   Supplier.objects.filter(is_active=True).order_by('name'),
+        'projects':    Project.objects.filter(created_by=request.user),
+        'totals':      totals,
+        'unit_choices': MaterialEntry.UNIT_CHOICES,
     })
 
 
+# ─────────────────────────────────────────────────────────────────
+# Add Material Entry
+# ─────────────────────────────────────────────────────────────────
 @login_required
-@admin_required
 def material_add(request):
-    suppliers = Supplier.objects.filter(is_active=True)
+    suppliers = Supplier.objects.filter(is_active=True).order_by('name')
+    projects  = Project.objects.filter(created_by=request.user, status='active')
     if request.method == 'POST':
         try:
-            m = Material()
-            m.name = request.POST['name']
-            m.category = request.POST.get('category', 'other')
-            m.unit = request.POST.get('unit', 'pieces')
-            m.current_stock = request.POST.get('current_stock') or 0
-            m.minimum_stock = request.POST.get('minimum_stock') or 0
-            m.unit_price = request.POST.get('unit_price') or 0
-            m.description = request.POST.get('description', '')
-            sup_id = request.POST.get('supplier')
-            m.supplier_id = sup_id if sup_id else None
-            m.save()
-            messages.success(request, f'Material "{m.name}" added.')
+            e = MaterialEntry()
+            e.project_id    = request.POST['project']
+            e.material_name = request.POST['material_name'].strip()
+            e.unit          = request.POST.get('unit', 'pieces')
+            e.quantity      = request.POST['quantity']
+            e.date          = request.POST['date']
+            e.price_per_unit = request.POST.get('price_per_unit') or 0
+            e.paid          = request.POST.get('paid') or 0
+            e.remarks       = request.POST.get('remarks', '')
+            sup_id          = request.POST.get('supplier')
+            e.supplier_id   = sup_id if sup_id else None
+            e.created_by    = request.user
+            e.save()   # auto-calculates amount and unpaid
+            messages.success(request, f'Material "{e.material_name}" entry saved.')
             return redirect('materials:list')
         except Exception as ex:
-            messages.error(request, f'Error: {str(ex)}')
+            messages.error(request, f'Error: {ex}')
     return render(request, 'materials/form.html', {
-        'page_title': 'Add Material',
-        'suppliers': suppliers,
-        'categories': Material.CATEGORY_CHOICES,
-        'units': Material.UNIT_CHOICES,
+        'page_title':   'Add Material Entry',
+        'suppliers':    suppliers,
+        'projects':     projects,
+        'unit_choices': MaterialEntry.UNIT_CHOICES,
+        'default_date': __import__('django.utils.timezone', fromlist=['now']).now().date().isoformat(),
     })
 
 
+# ─────────────────────────────────────────────────────────────────
+# Edit Material Entry
+# ─────────────────────────────────────────────────────────────────
 @login_required
-@admin_required
 def material_edit(request, pk):
-    mat = get_object_or_404(Material, pk=pk)
-    suppliers = Supplier.objects.filter(is_active=True)
+    entry     = get_object_or_404(MaterialEntry, pk=pk)
+    suppliers = Supplier.objects.filter(is_active=True).order_by('name')
+    projects  = Project.objects.filter(created_by=request.user)
     if request.method == 'POST':
         try:
-            mat.name = request.POST['name']
-            mat.category = request.POST.get('category', 'other')
-            mat.unit = request.POST.get('unit', 'pieces')
-            mat.minimum_stock = request.POST.get('minimum_stock') or 0
-            mat.unit_price = request.POST.get('unit_price') or 0
-            mat.description = request.POST.get('description', '')
-            sup_id = request.POST.get('supplier')
-            mat.supplier_id = sup_id if sup_id else None
-            mat.save()
-            messages.success(request, f'Material "{mat.name}" updated.')
+            entry.project_id    = request.POST['project']
+            entry.material_name = request.POST['material_name'].strip()
+            entry.unit          = request.POST.get('unit', 'pieces')
+            entry.quantity      = request.POST['quantity']
+            entry.date          = request.POST['date']
+            entry.price_per_unit = request.POST.get('price_per_unit') or 0
+            entry.paid          = request.POST.get('paid') or 0
+            entry.remarks       = request.POST.get('remarks', '')
+            sup_id              = request.POST.get('supplier')
+            entry.supplier_id   = sup_id if sup_id else None
+            entry.save()
+            messages.success(request, f'Entry updated.')
             return redirect('materials:list')
         except Exception as ex:
-            messages.error(request, f'Error: {str(ex)}')
+            messages.error(request, f'Error: {ex}')
     return render(request, 'materials/form.html', {
-        'page_title': 'Edit Material', 'mat': mat,
-        'suppliers': suppliers,
-        'categories': Material.CATEGORY_CHOICES,
-        'units': Material.UNIT_CHOICES,
+        'page_title':   'Edit Material Entry',
+        'entry':        entry,
+        'suppliers':    suppliers,
+        'projects':     projects,
+        'unit_choices': MaterialEntry.UNIT_CHOICES,
     })
 
 
+# ─────────────────────────────────────────────────────────────────
+# Delete Material Entry
+# ─────────────────────────────────────────────────────────────────
 @login_required
-@admin_required
 def material_delete(request, pk):
-    mat = get_object_or_404(Material, pk=pk)
+    entry = get_object_or_404(MaterialEntry, pk=pk)
     if request.method == 'POST':
-        mat.is_active = False
-        mat.save()
-        messages.success(request, f'Material "{mat.name}" removed.')
+        entry.delete()
+        messages.success(request, 'Entry deleted.')
     return redirect('materials:list')
 
 
+# ─────────────────────────────────────────────────────────────────
+# Supplier management — Excel-style inline table
+# ─────────────────────────────────────────────────────────────────
 @login_required
-def inventory(request):
-    materials = Material.objects.filter(is_active=True).order_by('name')
-    return render(request, 'materials/inventory.html', {
-        'page_title': 'Material Inventory', 'materials': materials,
-    })
+def supplier_list(request):
 
+    # Bulk save all rows
+    if request.method == 'POST' and request.POST.get('action') == 'bulk_save':
+        ids    = request.POST.getlist('sup_id')
+        names  = request.POST.getlist('name')
+        phones = request.POST.getlist('phone')
+        notes_list = request.POST.getlist('notes')
+        saved = 0
+        for i, sid in enumerate(ids):
+            if not sid:
+                name = names[i].strip() if i < len(names) else ''
+                if not name:
+                    continue
+                sup = Supplier()
+                sup.created_by = request.user
+            else:
+                try:
+                    sup = Supplier.objects.get(pk=int(sid))
+                except Supplier.DoesNotExist:
+                    continue
+            sup.name  = names[i].strip()          if i < len(names)       else sup.name
+            sup.phone = phones[i].strip()          if i < len(phones)      else ''
+            sup.notes = notes_list[i].strip()      if i < len(notes_list)  else ''
+            try:
+                sup.save()
+                saved += 1
+            except Exception:
+                continue
+        messages.success(request, f'{saved} suppliers saved.')
+        return redirect('materials:suppliers')
 
-@login_required
-def transactions(request):
-    qs = MaterialTransaction.objects.select_related('material', 'project', 'supplier').order_by('-date')
+    # Add new row
+    if request.method == 'POST' and request.POST.get('action') == 'add_row':
+        name = request.POST.get('name', '').strip()
+        if name:
+            try:
+                Supplier.objects.create(
+                    name=name,
+                    phone=request.POST.get('phone', '').strip(),
+                    notes=request.POST.get('notes', '').strip(),
+                    is_active=True,
+                    created_by=request.user,
+                )
+                messages.success(request, f'"{name}" added.')
+            except Exception as ex:
+                messages.error(request, f'Error: {ex}')
+        return redirect('materials:suppliers')
+
+    # Delete row
+    if request.method == 'POST' and request.POST.get('action') == 'delete':
+        pk = request.POST.get('sup_pk')
+        try:
+            sup = Supplier.objects.get(pk=pk)
+            sup.is_active = False
+            sup.save()
+            messages.success(request, f'"{sup.name}" removed.')
+        except Supplier.DoesNotExist:
+            messages.error(request, 'Supplier not found.')
+        return redirect('materials:suppliers')
+
+    suppliers = Supplier.objects.filter(is_active=True).order_by('name')
     q = request.GET.get('q', '')
-    txn_type = request.GET.get('type', '')
     if q:
-        qs = qs.filter(material__name__icontains=q)
-    if txn_type:
-        qs = qs.filter(transaction_type=txn_type)
-    paginator = Paginator(qs, 20)
-    page = paginator.get_page(request.GET.get('page', 1))
-    return render(request, 'materials/transactions.html', {
-        'page_title': 'Material Transactions', 'transactions': page,
-        'q': q, 'txn_type': txn_type,
-        'type_choices': MaterialTransaction.TYPE_CHOICES,
+        suppliers = suppliers.filter(name__icontains=q)
+    return render(request, 'materials/suppliers.html', {
+        'page_title': 'Suppliers',
+        'suppliers': suppliers,
+        'q': q,
+        'total': Supplier.objects.filter(is_active=True).count(),
     })
 
 
 @login_required
-@admin_required
-def add_transaction(request):
-    materials = Material.objects.filter(is_active=True)
-    projects = Project.objects.filter(status__in=['active', 'upcoming'])
-    suppliers = Supplier.objects.filter(is_active=True)
+def supplier_add(request):
     if request.method == 'POST':
         try:
-            t = MaterialTransaction()
-            t.material_id = request.POST['material']
-            t.transaction_type = request.POST['transaction_type']
-            t.quantity = request.POST['quantity']
-            t.unit_price = request.POST.get('unit_price') or 0
-            t.date = request.POST['date']
-            t.remarks = request.POST.get('remarks', '')
-            t.created_by = request.user
-            proj_id = request.POST.get('project')
-            t.project_id = proj_id if proj_id else None
-            sup_id = request.POST.get('supplier')
-            t.supplier_id = sup_id if sup_id else None
-            t.save()
-            messages.success(request, 'Transaction recorded successfully.')
-            return redirect('materials:transactions')
+            s = Supplier()
+            s.name  = request.POST['name'].strip()
+            s.phone = request.POST.get('phone', '').strip()
+            s.notes = request.POST.get('notes', '')
+            s.created_by = request.user
+            s.save()
+            messages.success(request, f'Supplier "{s.name}" added.')
         except Exception as ex:
-            messages.error(request, f'Error: {str(ex)}')
-    return render(request, 'materials/add_transaction.html', {
-        'page_title': 'Add Transaction',
-        'materials': materials, 'projects': projects, 'suppliers': suppliers,
-        'type_choices': MaterialTransaction.TYPE_CHOICES,
-    })
+            messages.error(request, f'Error: {ex}')
+    return redirect('materials:suppliers')
+
+
+@login_required
+def supplier_edit(request, pk):
+    supplier = get_object_or_404(Supplier, pk=pk)
+    if request.method == 'POST':
+        try:
+            supplier.name  = request.POST['name'].strip()
+            supplier.phone = request.POST.get('phone', '').strip()
+            supplier.notes = request.POST.get('notes', '')
+            supplier.save()
+            messages.success(request, f'Supplier updated.')
+        except Exception as ex:
+            messages.error(request, f'Error: {ex}')
+    return redirect('materials:suppliers')
+
+
+@login_required
+def supplier_delete(request, pk):
+    supplier = get_object_or_404(Supplier, pk=pk)
+    if request.method == 'POST':
+        supplier.is_active = False
+        supplier.save()
+        messages.success(request, 'Supplier removed.')
+    return redirect('materials:suppliers')
