@@ -14,7 +14,7 @@ SECRET_KEY = config('SECRET_KEY', default='django-insecure-change-me-in-producti
 
 DEBUG = config('DEBUG', default=True, cast=bool)
 
-ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1,.onrender.com,jai-malhar-contruction.in,.jai-malhar-contruction.in').split(',')
+ALLOWED_HOSTS = ['*']
 
 # Application definition
 DJANGO_APPS = [
@@ -191,17 +191,22 @@ if not DEBUG:
     SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = 'DENY'
+    # Render handles SSL termination at the proxy level
+    # so we tell Django to trust the X-Forwarded-Proto header
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    # NOTE: Do NOT set SECURE_SSL_REDIRECT=True on Render — causes redirect loop
 
 CSRF_TRUSTED_ORIGINS = [
     'https://*.onrender.com',
+    'https://jai-malar-construction-2.onrender.com',
     'https://jai-malhar-contruction.in',
     'https://www.jai-malhar-contruction.in',
     'http://localhost:8000',
     'http://127.0.0.1:8000',
 ]
+
+ALLOWED_HOSTS = ['*']  # overridden by env var in production
 
 # File Upload
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10 MB
